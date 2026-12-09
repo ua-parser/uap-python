@@ -73,3 +73,16 @@ def test_backfill(cache):
     for s in map(str, range(9)):
         p.parse(s)
     assert misses == 0
+
+
+@pytest.mark.parametrize("cache", [Lru, S3Fifo, Sieve])
+def test_size_one(cache):
+    """Tests that a cache of size 1 works: it should always hold the
+    last parsed entry, and not fail when evicting.
+    """
+    c = cache(1)
+    p = Parser(CachingResolver(lambda s, d: PartialResult(d, None, None, None, s), c))
+
+    for ua in ["a", "b", "a", "a", "c", "b"]:
+        assert p.parse(ua).string == ua
+        assert c[ua] == PartialResult(Domain.ALL, None, None, None, ua)
