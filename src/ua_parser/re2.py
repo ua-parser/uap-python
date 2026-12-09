@@ -1,7 +1,7 @@
 __all__ = ["Resolver"]
 
 import re
-from typing import List
+from typing import List, Optional, TypeVar
 
 import re2  # type: ignore
 
@@ -15,6 +15,8 @@ from .core import (
     UserAgent,
 )
 from .utils import fa_simplifier
+
+T = TypeVar("T")
 
 
 class DummyFilter:
@@ -70,16 +72,33 @@ class Resolver:
         user_agent = os = device = None
         if Domain.USER_AGENT in domains:
             if matches := self.ua.Match(ua):
-                # Set/Filter does not return the match in index order
-                # (position order?) so to fit UAP semantics we need to
-                # extract the first matching regex (lowest index).
-                user_agent = self.user_agent_matchers[min(matches)](ua)
+                user_agent = _first(self.user_agent_matchers, matches, ua)
         if Domain.OS in domains:
             if matches := self.os.Match(ua):
-                os = self.os_matchers[min(matches)](ua)
+                os = _first(self.os_matchers, matches, ua)
         if Domain.DEVICE in domains:
             if matches := self.devices.Match(ua):
-                device = self.device_matchers[min(matches)](ua)
+                device = _first(self.device_matchers, matches, ua)
         return PartialResult(
             domains=domains, string=ua, user_agent=user_agent, os=os, device=device
         )
+
+
+def _first(matchers: List[Matcher[T]], matches: List[int], ua: str) -> Optional[T]:
+    """Returns the result of the first (lowest index) matcher which
+    succeeds on ``ua``, out of the candidates selected by the filter.
+
+    Set/Filter does not return the match in index order (position
+    order?) so to fit UAP semantics we need to try the matching regexes
+    in index order.
+
+    The filter uses simplified patterns (see
+    :func:`~ua_parser.utils.fa_simplifier`) which can match where the
+    original pattern does not (e.g. because of bounded repetitions), so
+    a candidate failing to extract is not a resolution failure: the
+    next candidate needs to be tried, as the basic resolver would.
+    """
+    for idx in sorted(matches):
+        if (r := matchers[idx](ua)) is not None:
+            return r
+    return None
