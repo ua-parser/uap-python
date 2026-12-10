@@ -118,8 +118,10 @@ class S3Fifo:
                 return
 
             if len(self.small) + len(self.main) >= self.maxsize:
-                # if main is not overcapacity, resize small
-                if len(self.main) < self.main_target:
+                # if main is not overcapacity (or is empty, which can
+                # happen if main_target is 0, e.g. with a maxsize of 1),
+                # resize small
+                if not self.main or len(self.main) < self.main_target:
                     self._evict_small()
                 # evict_small could have moved every entry to main, in
                 # which case we now need to evict from main
