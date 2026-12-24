@@ -91,9 +91,16 @@ class S3Fifo:
     for a relatively simple and efficient implementation. Notably
     excellent at handling "one hit wonders", aka entries seen only
     once during a work-set (or reasonable work window).
+
+    The cache is split between a small and a main queue which need
+    room for at least one entry each, so ``maxsize`` must be at least
+    2, a :class:`ValueError` is raised otherwise.
     """
 
     def __init__(self, maxsize: int):
+        if maxsize < 2:
+            raise ValueError(f"S3Fifo requires a maxsize of at least 2, got {maxsize}")
+
         self.maxsize = maxsize
         self.index: Dict[str, Union[CacheEntry, str]] = {}
         self.small_target = max(1, int(maxsize / 10))

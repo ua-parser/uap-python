@@ -40,6 +40,28 @@ def test_lru():
     )
 
 
+@pytest.mark.parametrize("maxsize", [-1, 0, 1])
+def test_s3fifo_too_small(maxsize):
+    """Tests that S3Fifo rejects sizes which don't leave room for both
+    the small and main queues.
+    """
+    with pytest.raises(ValueError, match="at least 2"):
+        S3Fifo(maxsize)
+
+
+def test_s3fifo_min_size():
+    """Tests that the smallest valid S3Fifo can evict entries."""
+    cache = S3Fifo(2)
+    p = Parser(
+        CachingResolver(lambda s, d: PartialResult(d, None, None, None, s), cache)
+    )
+
+    for s in "abcabacbc":
+        assert p.parse(s).string == s
+        assert cache[s] is not None
+        assert len(cache.small) + len(cache.main) <= 2
+
+
 @pytest.mark.parametrize("cache", [Lru, S3Fifo, Sieve])
 def test_backfill(cache):
     """Tests that caches handle partial parsing correctly, by updating

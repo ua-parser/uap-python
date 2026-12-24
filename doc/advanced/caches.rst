@@ -93,6 +93,9 @@ An S3Fifo of size n is composed of:
 - one :ref:`dict` of size 1.9*n
 - three :ref:`deque` of sizes 0.1 * n, 0.9 * n, and 0.9 * n
 
+The first two deques hold the cached entries and need room for at least
+one entry each, so n must be at least 2.
+
 [SIEVE]_
 --------
 
