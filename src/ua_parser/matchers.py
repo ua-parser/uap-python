@@ -101,7 +101,7 @@ class OSMatcher(Matcher[OS]):
         if m := self.pattern.search(ua):
             family = replacer(self.family, m)
             if family is None:
-                raise ValueError(f"Unable to find OS family in {ua}")
+                return None  # only blanks: let the next rules try
             return OS(
                 family=family,
                 major=replacer(self.major, m),
@@ -158,7 +158,7 @@ class DeviceMatcher(Matcher[Device]):
         if m := self.pattern.search(ua):
             family = replacer(self.family, m)
             if family is None:
-                raise ValueError(f"Unable to find device family in {ua}")
+                return None  # only blanks: let the next rules try
             return Device(
                 family=family,
                 brand=replacer(self.brand, m),
