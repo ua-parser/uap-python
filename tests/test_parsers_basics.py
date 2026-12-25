@@ -1,10 +1,16 @@
 import io
 
+import pytest
+
 from ua_parser import (
     BasicResolver,
+    Device,
     Domain,
+    OS,
     PartialResult,
     UserAgent,
+    lazy,
+    matchers,
 )
 from ua_parser.loaders import load_yaml
 from ua_parser.matchers import UserAgentMatcher
@@ -47,6 +53,26 @@ def test_partial():
         user_agent=UserAgent("a"),
         os=None,
         device=None,
+    )
+
+
+@pytest.mark.parametrize("m", [matchers, lazy])
+def test_blank_family(m):
+    """A rule whose family is only blanks does not match, the next ones do."""
+    p = BasicResolver(
+        (
+            [],
+            [m.OSMatcher("os([^;]*);"), m.OSMatcher("(os)")],
+            [m.DeviceMatcher("dev([^;]*);", brand="b"), m.DeviceMatcher("(dev)")],
+        )
+    )
+
+    assert p("os ;dev ;", Domain.ALL) == PartialResult(
+        string="os ;dev ;",
+        domains=Domain.ALL,
+        user_agent=None,
+        os=OS("os"),
+        device=Device("dev", None, "dev"),
     )
 
 
