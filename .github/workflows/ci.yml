@@ -38,7 +38,7 @@ jobs:
       if: ${{ always() && steps.setup_python.conclusion == 'success' }}
       run: |
         python -mpip install --upgrade pip
-        python -mpip install mypy types-PyYaml ./ua-parser-builtins
+        python -mpip install mypy types-PyYaml google-re2-stubs ./ua-parser-builtins
     - name: mypy
       if: ${{ always() && steps.install_mypy.conclusion == 'success' }}
       run: mypy

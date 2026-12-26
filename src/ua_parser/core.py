@@ -8,6 +8,7 @@ __all__ = [
     "DefaultedResult",
     "Device",
     "Domain",
+    "Matcher",
     "Matchers",
     "PartialResult",
     "Resolver",
