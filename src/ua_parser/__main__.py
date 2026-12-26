@@ -80,7 +80,7 @@ except ImportError:
     )
 
 
-def get_rules(parsers: List[str], regexes: Optional[io.IOBase]) -> Matchers:
+def get_rules(parsers: List[str], regexes: Optional[io.FileIO]) -> Matchers:
     if regexes:
         if not load_yaml:
             sys.exit("yaml loading unavailable, please install pyyaml")
