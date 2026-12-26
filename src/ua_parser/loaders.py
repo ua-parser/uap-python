@@ -13,7 +13,6 @@ __all__ = [
     "load_yaml",
 ]
 
-import io
 import json
 import os
 from typing import (
@@ -34,7 +33,11 @@ from . import lazy, matchers
 from .core import Matchers
 
 if TYPE_CHECKING:
-    PathOrFile = Union[str, os.PathLike[str], io.IOBase]
+
+    class SupportsRead(Protocol):
+        def read(self, size: int = -1, /) -> bytes: ...
+
+    PathOrFile = Union[str, os.PathLike[str], SupportsRead]
     SafeLoader: Optional[Type[object]]
 try:
     from yaml import CSafeLoader as SafeLoader, load
