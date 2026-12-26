@@ -94,6 +94,9 @@ class S3Fifo:
     """
 
     def __init__(self, maxsize: int):
+        if maxsize < 2:
+            raise ValueError("s3fifo cache size must be 2 or larger")
+
         self.maxsize = maxsize
         self.index: Dict[str, Union[CacheEntry, str]] = {}
         self.small_target = max(1, int(maxsize / 10))
