@@ -31,7 +31,7 @@ from ua_parser import (
     load_lazy_builtins,
     loaders,
 )
-from ua_parser.matchers import UserAgentMatcher
+from ua_parser.matchers import DeviceMatcher, OSMatcher, UserAgentMatcher
 
 CORE_DIR = (pathlib.Path(__name__).parent.parent / "uap-core").resolve()
 
@@ -40,6 +40,9 @@ data = cast(loaders.FileLoader, loaders.load_yaml)(CORE_DIR / "regexes.yaml")
 data_lazy = cast(loaders.FileLoader, loaders.load_yaml)(
     CORE_DIR / "regexes.yaml", loader=loaders.load_lazy
 )
+PARSER_CONSTRUCTORS = [
+    pytest.param(lambda rules: Parser(BasicResolver(rules)), id="basic"),
+]
 PARSERS = [
     pytest.param(Parser(BasicResolver(load_builtins())), id="basic"),
     pytest.param(Parser(BasicResolver(load_lazy_builtins())), id="lazy"),
@@ -49,17 +52,32 @@ PARSERS = [
 try:
     from ua_parser import re2
 except ImportError:
+    PARSER_CONSTRUCTORS.append(
+        pytest.param(
+            None, id="re2", marks=pytest.mark.skip(reason="re2 parser not available")
+        )
+    )
     PARSERS.append(
         pytest.param(
             None, id="re2", marks=pytest.mark.skip(reason="re2 parser not available")
         )
     )
 else:
+    PARSER_CONSTRUCTORS.append(
+        pytest.param(lambda rules: Parser(re2.Resolver(rules)), id="re2")
+    )
     PARSERS.append(pytest.param(Parser(re2.Resolver(data)), id="re2"))
 
 try:
     from ua_parser import regex
 except ImportError:
+    PARSER_CONSTRUCTORS.append(
+        pytest.param(
+            None,
+            id="regex",
+            marks=pytest.mark.skip(reason="regex parser not available"),
+        )
+    )
     PARSERS.append(
         pytest.param(
             None,
@@ -68,6 +86,9 @@ except ImportError:
         )
     )
 else:
+    PARSER_CONSTRUCTORS.append(
+        pytest.param(lambda rules: Parser(regex.Resolver(rules)), id="regex")
+    )
     PARSERS.append(pytest.param(Parser(regex.Resolver(data)), id="regex"))
 
 UA_FIELDS = {f.name for f in dataclasses.fields(UserAgent)}
@@ -140,6 +161,49 @@ def test_devices(parser, test_file):
         res = {k: v for k, v in test_case.items() if k in DEVICE_FIELDS}
         r = parser.parse_device(test_case["user_agent_string"]) or Device()
         assert dataclasses.asdict(r) == res
+
+
+@pytest.mark.parametrize("ctor", PARSER_CONSTRUCTORS)
+def test_cases(ctor):
+    parser = ctor(
+        (
+            [
+                UserAgentMatcher(
+                    r"(iCab|Lunascape|Opera|Android|Jasmine|Polaris|Microsoft SkyDriveSync|The Bat!) (\d+)(?:\.(\d+)|)(?:\.(\d+)|)"
+                )
+            ],
+            [OSMatcher(r"(Android)[ \-/]([0-9]+)(?:\.([0-9]+)|)(?:[.\-]([a-z0-9]+)|)")],
+            [
+                DeviceMatcher(
+                    r"; {0,2}([^;]{1,200}) Build/(?:Huawei|HUAWEI)",
+                    None,
+                    "$1",
+                    "Huawei",
+                    "$1",
+                )
+            ],
+        )
+    )
+    assert parser.parse("Dalvik/2.1.0 (Linux; U; Android 9;  Build/HUAWEI)") == Result(
+        user_agent=UserAgent("Android", "9"),
+        os=OS("Android", "9"),
+        device=Device("", "Huawei"),
+        string="Dalvik/2.1.0 (Linux; U; Android 9;  Build/HUAWEI)",
+    )
+
+    parser = ctor(
+        (
+            [],
+            [OSMatcher("os([^;]*);"), OSMatcher("(os)")],
+            [DeviceMatcher("dev([^;]*);"), DeviceMatcher("(dev)")],
+        )
+    )
+    assert parser.parse("os ;dev ;") == Result(
+        user_agent=None,
+        os=OS(" "),
+        device=Device(" ", None, " "),
+        string="os ;dev ;",
+    )
 
 
 def test_results():

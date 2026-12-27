@@ -4,7 +4,12 @@ import re
 from typing import Literal, Optional, Pattern
 
 from .core import Device, Matcher, OS, UserAgent
-from .utils import get, replacer
+from .utils import (
+    fallback_replacer,
+    family_replacer,
+    generic_replacer,
+    ua_family_replacer,
+)
 
 
 class UserAgentMatcher(Matcher[UserAgent]):
@@ -14,7 +19,7 @@ class UserAgentMatcher(Matcher[UserAgent]):
     """
 
     pattern: Pattern[str]
-    family: str
+    family: Optional[str]
     major: Optional[str]
     minor: Optional[str]
     patch: Optional[str]
@@ -30,7 +35,7 @@ class UserAgentMatcher(Matcher[UserAgent]):
         patch_minor: Optional[str] = None,
     ) -> None:
         self.pattern = re.compile(regex)
-        self.family = family or "$1"
+        self.family = family
         self.major = major
         self.minor = minor
         self.patch = patch
@@ -39,15 +44,11 @@ class UserAgentMatcher(Matcher[UserAgent]):
     def __call__(self, ua: str) -> Optional[UserAgent]:
         if m := self.pattern.search(ua):
             return UserAgent(
-                family=(
-                    self.family.replace("$1", m[1])
-                    if "$1" in self.family
-                    else self.family
-                ),
-                major=self.major or get(m, 2),
-                minor=self.minor or get(m, 3),
-                patch=self.patch or get(m, 4),
-                patch_minor=self.patch_minor or get(m, 5),
+                family=ua_family_replacer(self.family, m),
+                major=fallback_replacer(self.major, m, 2),
+                minor=fallback_replacer(self.minor, m, 3),
+                patch=fallback_replacer(self.patch, m, 4),
+                patch_minor=fallback_replacer(self.patch_minor, m, 5),
             )
         return None
 
@@ -57,7 +58,7 @@ class UserAgentMatcher(Matcher[UserAgent]):
 
     def __repr__(self) -> str:
         fields = [
-            ("family", self.family if self.family != "$1" else None),
+            ("family", self.family),
             ("major", self.major),
             ("minor", self.minor),
             ("patch", self.patch),
@@ -75,11 +76,11 @@ class OSMatcher(Matcher[OS]):
     """
 
     pattern: Pattern[str]
-    family: str
-    major: str
-    minor: str
-    patch: str
-    patch_minor: str
+    family: Optional[str]
+    major: Optional[str]
+    minor: Optional[str]
+    patch: Optional[str]
+    patch_minor: Optional[str]
 
     def __init__(
         self,
@@ -91,23 +92,20 @@ class OSMatcher(Matcher[OS]):
         patch_minor: Optional[str] = None,
     ) -> None:
         self.pattern = re.compile(regex)
-        self.family = family or "$1"
-        self.major = major or "$2"
-        self.minor = minor or "$3"
-        self.patch = patch or "$4"
-        self.patch_minor = patch_minor or "$5"
+        self.family = family
+        self.major = major
+        self.minor = minor
+        self.patch = patch
+        self.patch_minor = patch_minor
 
     def __call__(self, ua: str) -> Optional[OS]:
         if m := self.pattern.search(ua):
-            family = replacer(self.family, m)
-            if family is None:
-                raise ValueError(f"Unable to find OS family in {ua}")
             return OS(
-                family=family,
-                major=replacer(self.major, m),
-                minor=replacer(self.minor, m),
-                patch=replacer(self.patch, m),
-                patch_minor=replacer(self.patch_minor, m),
+                family=family_replacer(self.family, m),
+                major=generic_replacer(self.major, m, 2),
+                minor=generic_replacer(self.minor, m, 3),
+                patch=generic_replacer(self.patch, m, 4),
+                patch_minor=generic_replacer(self.patch_minor, m, 5),
             )
         return None
 
@@ -117,11 +115,11 @@ class OSMatcher(Matcher[OS]):
 
     def __repr__(self) -> str:
         fields = [
-            ("family", self.family if self.family != "$1" else None),
-            ("major", self.major if self.major != "$2" else None),
-            ("minor", self.minor if self.minor != "$3" else None),
-            ("patch", self.patch if self.patch != "$4" else None),
-            ("patch_minor", self.patch_minor if self.patch_minor != "$5" else None),
+            ("family", self.family),
+            ("major", self.major),
+            ("minor", self.minor),
+            ("patch", self.patch),
+            ("patch_minor", self.patch_minor),
         ]
         args = "".join(f", {k}={v!r}" for k, v in fields if v is not None)
 
@@ -135,9 +133,9 @@ class DeviceMatcher(Matcher[Device]):
     """
 
     pattern: Pattern[str]
-    family: str
-    brand: str
-    model: str
+    family: Optional[str]
+    brand: Optional[str]
+    model: Optional[str]
 
     def __init__(
         self,
@@ -150,19 +148,16 @@ class DeviceMatcher(Matcher[Device]):
         self.pattern = re.compile(
             regex, flags=re.IGNORECASE if regex_flag == "i" else 0
         )
-        self.family = family or "$1"
-        self.brand = brand or ""
-        self.model = model or "$1"
+        self.family = family
+        self.brand = brand
+        self.model = model
 
     def __call__(self, ua: str) -> Optional[Device]:
         if m := self.pattern.search(ua):
-            family = replacer(self.family, m)
-            if family is None:
-                raise ValueError(f"Unable to find device family in {ua}")
             return Device(
-                family=family,
-                brand=replacer(self.brand, m),
-                model=replacer(self.model, m),
+                family=family_replacer(self.family, m),
+                brand=generic_replacer(self.brand, m, 999),
+                model=generic_replacer(self.model, m, 1),
             )
         return None
 
@@ -180,9 +175,9 @@ class DeviceMatcher(Matcher[Device]):
 
     def __repr__(self) -> str:
         fields = [
-            ("family", self.family if self.family != "$1" else None),
-            ("brand", self.brand or None),
-            ("model", self.model if self.model != "$1" else None),
+            ("family", self.family),
+            ("brand", self.brand),
+            ("model", self.model),
         ]
         iflag = ', "i"' if self.flags & re.IGNORECASE else ""
         args = iflag + "".join(f", {k}={v!r}" for k, v in fields if v is not None)
