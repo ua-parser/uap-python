@@ -14,7 +14,6 @@ from .core import (
     PartialResult,
     UserAgent,
 )
-from .utils import fa_simplifier
 
 
 class Resolver:
@@ -33,12 +32,12 @@ class Resolver:
 
         self.ua = re2.Filter()
         for u in self.user_agent_matchers:
-            self.ua.Add(fa_simplifier(u.regex))
+            self.ua.Add(u.regex)
         self.ua.Compile()
 
         self.os = re2.Filter()
         for o in self.os_matchers:
-            self.os.Add(fa_simplifier(o.regex))
+            self.os.Add(o.regex)
         self.os.Compile()
 
         self.devices = re2.Filter()
@@ -47,9 +46,9 @@ class Resolver:
             # no pattern uses global flags, but since they're not
             # supported in JS that seems safe.
             if d.flags & re.IGNORECASE:
-                self.devices.Add("(?i)" + fa_simplifier(d.regex))
+                self.devices.Add("(?i)" + d.regex)
             else:
-                self.devices.Add(fa_simplifier(d.regex))
+                self.devices.Add(d.regex)
         self.devices.Compile()
 
     def __call__(self, ua: str, domains: Domain, /) -> PartialResult:
