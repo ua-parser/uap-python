@@ -32,6 +32,7 @@ from ua_parser import (
     loaders,
 )
 from ua_parser.matchers import DeviceMatcher, OSMatcher, UserAgentMatcher
+from ua_parser.utils import IS_GRAAL
 
 CORE_DIR = (pathlib.Path(__name__).parent.parent / "uap-core").resolve()
 
@@ -204,6 +205,29 @@ def test_cases(ctor):
         device=Device(" ", None, " "),
         string="os ;dev ;",
     )
+
+
+@pytest.mark.parametrize("ctor", PARSER_CONSTRUCTORS)
+def test_differential(request, ctor):
+    parser = ctor(
+        (
+            [UserAgentMatcher("^.{0,100}(bot)"), UserAgentMatcher("bot", "bat")],
+            [],
+            [],
+        )
+    )
+
+    u = parser.parse_user_agent("a" * 110 + "bot")
+    if request.node.callspec.id == "regex" or (
+        request.node.callspec.id == "basic" and IS_GRAAL
+    ):
+        assert u.family == "bot", (
+            "After FA simplification the prefix limit is ignored and the first rule matches"
+        )
+    else:
+        assert u.family == "bat", (
+            "Following the regex exactly the first rule can't match"
+        )
 
 
 def test_results():
