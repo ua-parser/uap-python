@@ -118,17 +118,21 @@ jobs:
         with:
           submodules: true
           persist-credentials: false
+          fetch-tags: true  # necessary to build `builtins`
+      - run: ls -a
+      - run: git describe
+      - run: git describe --tags
       - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97  # v7.0.0
         with:
           python-version: ${{ matrix.python-version }}
           allow-prereleases: true
-          freethreaded: ${{ endsWith(matrix.python-version, 't') }}
       - name: Retrieve wheel
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c  # 8.0.1
         with:
-          name: ua-parser-rs-${{ matrix.platform }}-${{ matrix.arch }}-${{ matrix.wheel }}.whl
           path: dist
+          pattern: ua-parser-rs-${{ matrix.platform }}-${{ matrix.arch }}-*.whl
+          merge-multiple: true
       - name: Update pip
         run: python -mpip install --upgrade pip
       - name: Maybe install libyaml-dev
@@ -141,13 +145,19 @@ jobs:
               sudo apt install libyaml-dev
           fi
       - name: Install test dependencies
-        run: python -mpip install pytest pyyaml pytest-error-for-skips
-      - name: Install wheel
-        run: python -mpip install --only-binary ':all:' --no-index --find-links dist ua_parser_rs
-      - name: Install package
-        run: python -mpip install .
-      - name: Run tests
-        run: python ${{ matrix.opts }} -m pytest -v -Werror -Wignore::ImportWarning --doctest-glob="*.rst" -ra --error-for-skips -k '(-regex)'
+        run: python -mpip install tox
+      - name: test run
+        run: tox r -e py312 -vv
+        env:
+          WHEEL_REQUIREMENT: ua-parser-rs
+          WHEELHOUSE: ${{ github.workspace }}/dist
+      - name: Run test suite
+        run: tox run-parallel -m test --
+                -v -Werror -Wignore::ImportWarning --doctest-glob="*.rst"
+                -ra --error-for-skips -k '(-regex)'
+        env:
+          WHEEL_REQUIREMENT: ua-parser-rs
+          WHEELHOUSE: ${{ github.workspace }}/dist
 
   py-release:
     name: Release
